@@ -14,7 +14,6 @@ import todos from "./todolist.data.json" with { type: "json" };
 // Module bawaan Node.js untuk baca/tulis file
 import fs from "node:fs";
 
-
 // =========================
 // 2. TYPE
 // =========================
@@ -25,7 +24,6 @@ type TTodoItem = {
   title: string;
   isDone: boolean;
 };
-
 
 // =========================
 // 3. CONFIGURATION
@@ -39,7 +37,6 @@ const PORT: number = 8000;
 
 // Membuat aplikasi Express
 const app: Application = express();
-
 
 // =========================
 // 4. MIDDLEWARE
@@ -63,7 +60,6 @@ req.body
 
 app.use(express.urlencoded({ extended: true }));
 
-
 // =========================
 // 5. HELPER FUNCTION
 // =========================
@@ -85,7 +81,6 @@ findTodoById(2)
 const findTodoById = (id: number) => {
   return todos.find((todo: TTodoItem) => todo.id === id);
 };
-
 
 /*
 Membuat id baru
@@ -112,11 +107,10 @@ return 4
 */
 
 const handleIDGeneration = (): number => {
-  const lastTodo: TTodoItem = todos[todos.length - 1];
+const lastTodo = todos[todos.length - 1];
 
   return lastTodo ? lastTodo.id + 1 : 1;
 };
-
 
 // =========================
 // 6. ROUTE HOME
@@ -127,7 +121,6 @@ app.get("/", (req: Request, res: Response) => {
     message: "Welcome to ToDoList API",
   });
 });
-
 
 // =========================
 // 7. GET ALL TODOS
@@ -148,7 +141,6 @@ app.get("/todos", (req: Request, res: Response) => {
     data: todos,
   });
 });
-
 
 // =========================
 // 8. GET TODO BY ID
@@ -187,7 +179,6 @@ app.get("/todos/:id", (req: Request, res: Response) => {
   }
 });
 
-
 // =========================
 // 9. CREATE TODO
 // =========================
@@ -204,7 +195,6 @@ Body:
 */
 
 app.post("/todos", (req: Request, res: Response) => {
-
   // STEP 1
   // Generate id baru
 
@@ -243,7 +233,6 @@ app.post("/todos", (req: Request, res: Response) => {
     ...req.body,
   };
 
-
   // STEP 3
   // Tambahkan ke array lama
 
@@ -270,32 +259,26 @@ app.post("/todos", (req: Request, res: Response) => {
 
   const updatedTodos = [...todos, newTodo];
 
-
   // STEP 4
   // Simpan ke file JSON
 
-  fs.writeFile(
-    todosPATH,
-    JSON.stringify(updatedTodos),
-    (err) => {
-      if (err) {
-        return res.status(500).send({
-          message: "Gagal menambahkan todo",
-          error: err.message,
-        });
-      }
-
-      // STEP 5
-      // Kirim response ke client
-
-      res.send({
-        message: `Berhasil menambahkan todo ${newTodo.title}`,
-        data: newTodo,
+  fs.writeFile(todosPATH, JSON.stringify(updatedTodos), (err) => {
+    if (err) {
+      return res.status(500).send({
+        message: "Gagal menambahkan todo",
+        error: err.message,
       });
     }
-  );
-});
 
+    // STEP 5
+    // Kirim response ke client
+
+    res.send({
+      message: `Berhasil menambahkan todo ${newTodo.title}`,
+      data: newTodo,
+    });
+  });
+});
 
 // =========================
 // 10. PUT
@@ -330,12 +313,23 @@ app.put("/todos/:id", (req: Request, res: Response) => {
     ...req.body,
   };
 
-  res.send({
-    message: `Replace todo id ${id}`,
-    data: updatedTodo,
+  const putTodo = todos.map((todo) =>
+    todo.id === Number(id) ? updatedTodo : todo,
+  );
+
+  fs.writeFile(todosPATH, JSON.stringify(putTodo, null, 2), (err) => {
+    if (err) {
+      return res.status(500).send({
+        message: "Gagal menyimpan data baru",
+      });
+    }
+
+    res.send({
+      message: `Replace todo id ${id}`,
+      data: updatedTodo,
+    });
   });
 });
-
 
 // =========================
 // 11. PATCH
@@ -360,14 +354,34 @@ hanya field itu yang berubah
 app.patch("/todos/:id", (req: Request, res: Response) => {
   const { id } = req.params;
 
-  const updatedTodo = req.body;
+  const patchTodo = todos.map((todo) =>
+    todo.id === Number(id)
+      ? {
+          ...todo,
+          ...req.body,
+        }
+      : todo
+  );
 
-  res.send({
-    message: `Update sebagian todo id ${id}`,
-    data: updatedTodo,
-  });
+  fs.writeFile(
+    todosPATH,
+    JSON.stringify(patchTodo, null, 2),
+    (err) => {
+      if (err) {
+        return res.status(500).send({
+          message: "Gagal menyimpan data baru",
+        });
+      }
+
+      res.send({
+        message: `Update sebagian todo id ${id}`,
+        data: patchTodo.find(
+          (todo) => todo.id === Number(id)
+        ),
+      });
+    }
+  );
 });
-
 
 // =========================
 // 12. DELETE
@@ -381,21 +395,26 @@ DELETE /todos/2
 hapus todo id 2
 */
 
-app.delete("/todos/:id", (req: Request, res: Response) => {
-  const { id } = req.params;
-
-  res.send({
-    message: `Delete todo id ${id}`,
+app.delete("/todos/:id", (req: Request, res: Response) => { //untuk delete
+  const { id } = req.params; // untuk mengambil id dari url
+  const deletedTodo = todos.filter((todo) => todo.id !== Number(id)); // menghapus todo dengan id yang dikirim
+  fs.writeFile(todosPATH, JSON.stringify(deletedTodo), (err) => { // simpan ke file
+    if (err) { // jika error
+      return res.status(500).send({
+        message: "Gagal menghapus todo",
+      });
+    } else {
+      res.send({
+        message: `Delete todo id ${id}`,
+      });
+    } 
   });
 });
-
 
 // =========================
 // 13. RUN SERVER
 // =========================
 
 app.listen(PORT, () => {
-  console.log(
-    `Backend server is running on http://localhost:${PORT}`
-  );
+  console.log(`Backend server is running on http://localhost:${PORT}`);
 });
